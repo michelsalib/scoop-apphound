@@ -1,0 +1,32 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# read-only: CI never writes to the repository
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # the manifest from this checkout, with Scoop's own installer (the runner is an administrator);
+      # none before apphound's first release
+      - name: scoop install
+        if: hashFiles('bucket/apphound.json') != ''
+        shell: pwsh
+        run: |
+          Invoke-Expression "& {$(Invoke-RestMethod https://get.scoop.sh)} -RunAsAdmin"
+          $env:Path = "$env:USERPROFILE\scoop\shims;$env:Path"
+          scoop install .\bucket\apphound.json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          apphound --version
+          apphound git
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
